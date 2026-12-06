@@ -72,7 +72,7 @@
     <div class="card rounded-2xl p-5 glow fade-in flex items-center justify-between" style="animation-delay: 0.3s">
       <div>
         <p class="text-sm text-slate-300">Ambient</p>
-        <p class="text-xs text-slate-500 mt-0.5">soft background</p>
+        <p id="audioHint" class="text-xs text-slate-500 mt-0.5">soft background</p>
       </div>
       <button id="musicBtn" onclick="toggleMusic()" 
               class="px-5 py-2 rounded-full bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-sm transition border border-indigo-500/30">
@@ -83,7 +83,7 @@
   </div>
 
   <!-- Ambient audio (royalty-free lo-fi) -->
-  <audio id="ambient" loop preload="none">
+  <audio id="ambient" loop autoplay preload="auto">
     <source src="https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3?filename=lofi-study-112191.mp3" type="audio/mpeg">
   </audio>
 
@@ -176,21 +176,65 @@
     }
     getWeather();
 
-    // Music
+    // Music with autoplay + first-interaction fallback
     const audio = document.getElementById('ambient');
     const btn = document.getElementById('musicBtn');
-    let playing = false;
+    const hint = document.getElementById('audioHint');
+    let userPaused = false;
+
+    function syncButton() {
+      const isPlaying = !audio.paused;
+      btn.textContent = isPlaying ? "Pause" : "Play";
+      hint.textContent = isPlaying ? "soft background • playing" : "soft background";
+    }
+
+    async function startAmbient() {
+      if (userPaused) return;
+      try {
+        await audio.play();
+        syncButton();
+      } catch (err) {
+        // Blocked until the user interacts with the page
+        syncButton();
+      }
+    }
 
     function toggleMusic() {
-      if (playing) {
+      if (!audio.paused) {
+        userPaused = true;
         audio.pause();
-        btn.textContent = "Play";
+        syncButton();
       } else {
-        audio.play().catch(() => alert("Click the button again to start audio"));
-        btn.textContent = "Pause";
+        userPaused = false;
+        audio.play().then(syncButton).catch(() => {
+          hint.textContent = "tap again to allow audio";
+        });
       }
-      playing = !playing;
     }
+
+    function onFirstGesture(e) {
+      // Avoid double-firing when clicking the toggle button itself
+      if (e.target.closest('#musicBtn')) return;
+      if (!userPaused && audio.paused) {
+        startAmbient();
+      }
+      cleanupGestureListeners();
+    }
+
+    function cleanupGestureListeners() {
+      document.removeEventListener('pointerdown', onFirstGesture);
+      document.removeEventListener('keydown', onFirstGesture);
+    }
+
+    audio.addEventListener('play', syncButton);
+    audio.addEventListener('pause', syncButton);
+
+    document.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    document.addEventListener('keydown', onFirstGesture);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      startAmbient();
+    });
   </script>
 </body>
 </html>
