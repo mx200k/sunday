@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sunday Night • v800m</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #0b0f1a;
+      color: #e2e8f0;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+    }
+    .glow {
+      box-shadow: 0 0 40px rgba(99, 102, 241, 0.15);
+    }
+    .fade-in {
+      animation: fadeIn 0.8s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .pulse-soft {
+      animation: pulseSoft 4s ease-in-out infinite;
+    }
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 md:p-8">
+
+  <div class="w-full max-w-2xl space-y-6">
+
+    <!-- Header / Time -->
+    <div class="text-center fade-in">
+      <p id="greeting" class="text-indigo-300/80 text-sm tracking-wide mb-1">Sunday Night</p>
+      <h1 id="clock" class="text-5xl md:text-6xl font-light tracking-tight text-white">--:--</h1>
+      <p id="date" class="text-slate-400 mt-2 text-sm"></p>
+    </div>
+
+    <!-- Weather Card -->
+    <div class="card rounded-2xl p-6 glow fade-in" style="animation-delay: 0.1s">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-slate-400 text-sm mb-1">Weather</p>
+          <p id="temp" class="text-3xl font-light">--°</p>
+          <p id="condition" class="text-slate-300 mt-1">Loading...</p>
+        </div>
+        <div class="text-right">
+          <p id="vibe" class="text-indigo-300 text-sm font-medium">—</p>
+          <p id="location" class="text-slate-500 text-xs mt-2">Detecting location...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quote Card -->
+    <div class="card rounded-2xl p-6 glow fade-in" style="animation-delay: 0.2s">
+      <p class="text-slate-400 text-sm mb-3">Tonight’s note</p>
+      <p id="quote" class="text-lg md:text-xl font-light leading-relaxed text-slate-200 italic">
+        “Loading a soft thought...”
+      </p>
+      <button onclick="newQuote()" class="mt-4 text-xs text-indigo-400 hover:text-indigo-300 transition">
+        another one →
+      </button>
+    </div>
+
+    <!-- Ambient Music -->
+    <div class="card rounded-2xl p-5 glow fade-in flex items-center justify-between" style="animation-delay: 0.3s">
+      <div>
+        <p class="text-sm text-slate-300">Ambient</p>
+        <p class="text-xs text-slate-500 mt-0.5">soft background</p>
+      </div>
+      <button id="musicBtn" onclick="toggleMusic()" 
+              class="px-5 py-2 rounded-full bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-sm transition border border-indigo-500/30">
+        Play
+      </button>
+    </div>
+
+  </div>
+
+  <!-- Hidden audio element -->
+  <audio id="ambient" loop>
+    <!-- Soft lo-fi / ambient track (royalty-free) -->
+    <source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_1a2b3c4d5e.mp3?filename=lofi-study-112191.mp3" type="audio/mpeg">
+  </audio>
+
+  <script>
+    // ===== Clock & Greeting =====
+    function updateClock() {
+      const now = new Date();
+      const hours = now.getHours().toString().padStart(2, '0');
+      const mins = now.getMinutes().toString().padStart(2, '0');
+      document.getElementById('clock').textContent = `${hours}:${mins}`;
+
+      const options = { weekday: 'long', month: 'long', day: 'numeric' };
+      document.getElementById('date').textContent = now.toLocaleDateString('en-US', options);
+
+      // Soft greeting
+      const day = now.getDay(); // 0 = Sunday
+      let greeting = "Quiet evening";
+      if (day === 0) greeting = "Sunday Night";
+      else if (hours < 12) greeting = "Soft morning";
+      else if (hours < 17) greeting = "Afternoon calm";
+      else greeting = "Evening wind-down";
+
+      document.getElementById('greeting').textContent = greeting;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // ===== Quotes =====
+    const quotes = [
+      "Rest is not a reward. It’s part of the work.",
+      "You don’t have to be productive tonight.",
+      "The best ideas often come when you stop forcing them.",
+      "Softness is a strength too.",
+      "Tomorrow can wait. Tonight is allowed to be gentle.",
+      "Even the moon takes a night off from shining too hard.",
+      "You’re allowed to just exist for a while.",
+      "Small quiet moments are still progress.",
+      "The world will still be there in the morning.",
+      "Be kind to the version of you that’s tired."
+    ];
+
+    function newQuote() {
+      const q = quotes[Math.floor(Math.random() * quotes.length)];
+      document.getElementById('quote').textContent = `“${q}”`;
+    }
+    newQuote();
+
+    // ===== Weather (Open-Meteo - free, no key) =====
+    async function getWeather() {
+      try {
+        // Try geolocation first
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(async (pos) => {
+            const { latitude, longitude } = pos.coords;
+            await fetchWeather(latitude, longitude);
+          }, () => {
+            // Fallback: approximate (you can change this later)
+            fetchWeather(40.7128, -74.0060); // NYC as fallback
+          });
+        } else {
+          fetchWeather(40.7128, -74.0060);
+        }
+      } catch (e) {
+        document.getElementById('condition').textContent = "Weather unavailable";
+      }
+    }
+
+    async function fetchWeather(lat, lon) {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&timezone=auto`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      const temp = Math.round(data.current.temperature_2m);
+      const code = data.current.weather_code;
+
+      document.getElementById('temp').textContent = `${temp}°`;
+
+      // Simple weather code mapping + vibe
+      const weatherMap = {
+        0: { text: "Clear sky", vibe: "Crystal quiet" },
+        1: { text: "Mainly clear", vibe: "Soft clarity" },
+        2: { text: "Partly cloudy", vibe: "Gentle cover" },
+        3: { text: "Overcast", vibe: "Cozy blanket sky" },
+        45: { text: "Foggy", vibe: "Dreamy haze" },
+        61: { text: "Light rain", vibe: "Soft rain sounds" },
+        63: { text: "Rain", vibe: "Perfect reading weather" },
+        80: { text: "Rain showers", vibe: "Fresh & calm" },
+        95: { text: "Thunderstorm", vibe: "Dramatic rest" }
+      };
+
+      const w = weatherMap[code] || { text: "Mixed conditions", vibe: "Quiet night" };
+      document.getElementById('condition').textContent = w.text;
+      document.getElementById('vibe').textContent = w.vibe;
+      document.getElementById('location').textContent = `Lat ${lat.toFixed(2)}, Lon ${lon.toFixed(2)}`;
+    }
+
+    getWeather();
+
+    // ===== Music Toggle =====
+    const audio = document.getElementById('ambient');
+    const btn = document.getElementById('musicBtn');
+    let isPlaying = false;
+
+    function toggleMusic() {
+      if (isPlaying) {
+        audio.pause();
+        btn.textContent = "Play";
+      } else {
+        audio.play().catch(() => {
+          // Autoplay blocked — user must click
+          alert("Click again to start the ambient track");
+        });
+        btn.textContent = "Pause";
+      }
+      isPlaying = !isPlaying;
+    }
+  </script>
+</body>
+</html>
